@@ -6,7 +6,7 @@ description = "SDK for HiDock recorders"
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/pinhole-io/highdock-rs"
-rust-version = "1.94"
+rust-version = "1.100"
 
 [dependencies]
 nusb = { version = "0.2", features = ["tokio"] }
