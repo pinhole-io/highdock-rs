@@ -23,7 +23,7 @@ A 0-byte file is a stem with no flower. The transcribe-all path skips it.
 
 ## Bring your own lighter
 
-- Rust 1.94
+- Rust 1.100.1
 - a Tokio runtime
 - write access to the recorder's usbfs node
 
