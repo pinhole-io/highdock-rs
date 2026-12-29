@@ -13,38 +13,35 @@ use highdock_rs::{
 };
 
 #[tokio::main]
-async fn main() {
+async fn main() -> std::process::ExitCode {
     if let Err(err) = run().await {
         eprintln!("{err}");
-        std::process::exit(1);
+        return std::process::ExitCode::FAILURE;
     }
+    std::process::ExitCode::SUCCESS
 }
 
 async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse()?;
     if args.all {
         let Some(model) = args.asr_model else {
-            eprintln!("usage: transcribe --all --asr-model <dir> --out <dir>");
-            std::process::exit(2);
+            return Err("usage: transcribe --all --asr-model <dir> --out <dir>".into());
         };
         let Some(out) = args.out else {
-            eprintln!("usage: transcribe --all --asr-model <dir> --out <dir>");
-            std::process::exit(2);
+            return Err("usage: transcribe --all --asr-model <dir> --out <dir>".into());
         };
         write_card(&model, &out).await?;
         return Ok(());
     }
     if let Some(dir) = &args.from_lines {
         let Some(out) = args.out else {
-            eprintln!("usage: transcribe --from-lines <dir> --out <dir>");
-            std::process::exit(2);
+            return Err("usage: transcribe --from-lines <dir> --out <dir>".into());
         };
         export_lines(dir, &out)?;
         return Ok(());
     }
     let Some(input) = args.input else {
-        eprintln!("usage: transcribe <recording> [--asr-model <dir>]");
-        std::process::exit(2);
+        return Err("usage: transcribe <recording> [--asr-model <dir>]".into());
     };
     let bytes = if input.exists() {
         fs::read(&input)?
@@ -54,8 +51,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             .and_then(|name| name.to_str())
             .unwrap_or("");
         if name.is_empty() {
-            eprintln!("usage: transcribe <recording> [--asr-model <dir>]");
-            std::process::exit(2);
+            return Err("usage: transcribe <recording> [--asr-model <dir>]".into());
         }
         pull(name).await?
     };
@@ -91,38 +87,29 @@ impl Args {
         while let Some(arg) = args.next() {
             if arg == "--asr-model" {
                 let Some(dir) = args.next() else {
-                    eprintln!("--asr-model needs a directory");
-                    std::process::exit(2);
+                    return Err("--asr-model needs a directory".into());
                 };
                 asr_model = Some(PathBuf::from(dir));
             } else if arg == "--out" {
                 let Some(dir) = args.next() else {
-                    eprintln!("--out needs a directory");
-                    std::process::exit(2);
+                    return Err("--out needs a directory".into());
                 };
                 out = Some(PathBuf::from(dir));
             } else if arg == "--all" {
                 all = true;
             } else if arg == "--from-lines" {
                 let Some(dir) = args.next() else {
-                    eprintln!("--from-lines needs a directory");
-                    std::process::exit(2);
+                    return Err("--from-lines needs a directory".into());
                 };
                 from_lines = Some(PathBuf::from(dir));
             } else if input.is_none() {
                 input = Some(PathBuf::from(arg));
             } else {
-                eprintln!("usage: transcribe <recording> [--asr-model <dir>]");
-                eprintln!("       transcribe --all --asr-model <dir> --out <dir>");
-                eprintln!("       transcribe --from-lines <dir> --out <dir>");
-                std::process::exit(2);
+                return Err("usage: transcribe <recording> [--asr-model <dir>]".into());
             }
         }
         if !all && from_lines.is_none() && input.is_none() {
-            eprintln!("usage: transcribe <recording> [--asr-model <dir>]");
-            eprintln!("       transcribe --all --asr-model <dir> --out <dir>");
-            eprintln!("       transcribe --from-lines <dir> --out <dir>");
-            std::process::exit(2);
+            return Err("usage: transcribe <recording> [--asr-model <dir>]".into());
         }
         Ok(Self {
             input,
@@ -289,17 +276,16 @@ fn render(lines: &[SpokenLine]) -> String {
     text
 }
 
-async fn pull(name: &str) -> Result<Vec<u8>, highdock_rs::Error> {
+async fn pull(name: &str) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
     let mut device = highdock_rs::Device::open_first().await?;
     let recordings = device.list_recordings().await?;
-    let Some(index) = recordings.iter().position(|item| item.name == name) else {
+    let Some(recording) = recordings.iter().find(|item| item.name == name) else {
         eprintln!("{name} is not a local file and it is not on the card");
         for item in &recordings {
             eprintln!("{}", item.name);
         }
-        std::process::exit(2);
+        return Err(format!("{name} is not a local file and it is not on the card").into());
     };
-    let recording = &recordings[index];
     let mut bytes = Vec::with_capacity(recording.bytes as usize);
     device
         .download(recording, |chunk| {

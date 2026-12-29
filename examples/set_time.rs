@@ -8,18 +8,18 @@ mod common;
 use highdock_rs::WallTime;
 
 #[tokio::main]
-async fn main() {
-    common::finish(run().await);
+async fn main() -> std::process::ExitCode {
+    common::finish(run().await)
 }
 
-async fn run() -> highdock_rs::Result<()> {
+async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
-    let year = number(&mut args, "year");
-    let month = number(&mut args, "month");
-    let day = number(&mut args, "day");
-    let hour = number(&mut args, "hour");
-    let minute = number(&mut args, "minute");
-    let second = number(&mut args, "second");
+    let year = number(&mut args, "year")?;
+    let month = number(&mut args, "month")?;
+    let day = number(&mut args, "day")?;
+    let hour = number(&mut args, "hour")?;
+    let minute = number(&mut args, "minute")?;
+    let second = number(&mut args, "second")?;
     let time = WallTime::new(
         year,
         month as u8,
@@ -43,14 +43,13 @@ async fn run() -> highdock_rs::Result<()> {
     Ok(())
 }
 
-fn number(args: &mut impl Iterator<Item = String>, label: &str) -> u16 {
+fn number(
+    args: &mut impl Iterator<Item = String>,
+    label: &str,
+) -> Result<u16, Box<dyn std::error::Error>> {
     let Some(text) = args.next() else {
-        eprintln!("usage: set_time <year> <month> <day> <hour> <minute> <second>");
-        std::process::exit(2);
+        return Err("usage: set_time <year> <month> <day> <hour> <minute> <second>".into());
     };
-    let Ok(value) = text.parse::<u16>() else {
-        eprintln!("{label} is not a number");
-        std::process::exit(2);
-    };
-    value
+    text.parse::<u16>()
+        .map_err(|_| format!("{label} is not a number").into())
 }

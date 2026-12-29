@@ -6,8 +6,8 @@ mod common;
 use highdock_rs::DeviceClock;
 
 #[tokio::main]
-async fn main() {
-    common::finish(run().await);
+async fn main() -> std::process::ExitCode {
+    common::finish(run().await)
 }
 
 async fn run() -> highdock_rs::Result<()> {

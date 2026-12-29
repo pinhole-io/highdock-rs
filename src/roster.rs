@@ -70,18 +70,29 @@ impl SpeakerRoster {
         let mut roster_taken = vec![false; self.voices.len()];
         let mut chosen = vec![None; locals.len()];
         for (_, local_index, roster_index) in pairs {
-            if local_taken[local_index] || roster_taken[roster_index] {
+            let local_busy = local_taken.get(local_index).copied().unwrap_or(true);
+            let roster_busy = roster_taken.get(roster_index).copied().unwrap_or(true);
+            if local_busy || roster_busy {
                 continue;
             }
-            local_taken[local_index] = true;
-            roster_taken[roster_index] = true;
-            chosen[local_index] = Some(roster_index);
+            if let Some(flag) = local_taken.get_mut(local_index) {
+                *flag = true;
+            }
+            if let Some(flag) = roster_taken.get_mut(roster_index) {
+                *flag = true;
+            }
+            if let Some(slot) = chosen.get_mut(local_index) {
+                *slot = Some(roster_index);
+            }
         }
         let mut ids = Vec::with_capacity(locals.len());
         for (local_index, local) in locals.iter().enumerate() {
-            if let Some(roster_index) = chosen[local_index] {
-                let id = self.voices[roster_index].id;
-                absorb(&mut self.voices[roster_index], local);
+            if let Some(roster_index) = chosen.get(local_index).copied().flatten() {
+                let Some(voice) = self.voices.get_mut(roster_index) else {
+                    continue;
+                };
+                let id = voice.id;
+                absorb(voice, local);
                 ids.push(id);
             } else {
                 let id = self.next_id();

@@ -395,7 +395,12 @@ impl<T: Transport> Device<T> {
             let mut buf = vec![0u8; USB_READ_BYTES];
             match self.transport.read(&mut buf, left).await {
                 Ok(0) => {}
-                Ok(n) => self.carry.extend_from_slice(&buf[..n]),
+                Ok(n) => {
+                    let Some(chunk) = buf.get(..n) else {
+                        return Err(self.fail(Error::usb("usb read exceeded the buffer")));
+                    };
+                    self.carry.extend_from_slice(chunk);
+                }
                 Err(Error::IoTimeout) => {
                     return Err(self.fail(Error::Timeout {
                         command: command_id,

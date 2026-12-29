@@ -186,7 +186,14 @@ fn copy_in(completion: Completion, buf: &mut [u8]) -> Result<usize> {
             if n > buf.len() {
                 return Err(Error::usb("usb read exceeded the buffer"));
             }
-            buf[..n].copy_from_slice(&completion.buffer[..n]);
+            let src = completion
+                .buffer
+                .get(..n)
+                .ok_or_else(|| Error::usb("usb read exceeded the buffer"))?;
+            let dst = buf
+                .get_mut(..n)
+                .ok_or_else(|| Error::usb("usb read exceeded the buffer"))?;
+            dst.copy_from_slice(src);
             Ok(n)
         }
         Err(TransferError::Cancelled) => Err(Error::IoTimeout),

@@ -41,20 +41,38 @@ pub(crate) fn encode(command: u16, sequence: u32, body: &[u8]) -> Result<Vec<u8>
 ///
 /// `Ok(None)` means the buffer does not hold a full frame yet.
 pub(crate) fn decode(input: &[u8]) -> Result<Option<(Frame, usize)>> {
-    if input.len() < 2 {
+    let Some(header) = input.get(..2) else {
         return Ok(None);
+    };
+    let magic = u16::from_be_bytes(
+        header
+            .try_into()
+            .map_err(|_| Error::BadMagic { magic: 0 })?,
+    );
+    if magic != 0x1234 {
+        return Err(Error::BadMagic { magic });
     }
-    if input[0] != 0x12 || input[1] != 0x34 {
-        return Err(Error::BadMagic {
-            magic: u16::from_be_bytes([input[0], input[1]]),
-        });
-    }
-    if input.len() < 12 {
+    let Some(header) = input.get(..12) else {
         return Ok(None);
-    }
-    let command = u16::from_be_bytes([input[2], input[3]]);
-    let sequence = u32::from_be_bytes([input[4], input[5], input[6], input[7]]);
-    let raw = u32::from_be_bytes([input[8], input[9], input[10], input[11]]);
+    };
+    let command = u16::from_be_bytes(
+        header
+            .get(2..4)
+            .and_then(|bytes| bytes.try_into().ok())
+            .ok_or(Error::BadMagic { magic })?,
+    );
+    let sequence = u32::from_be_bytes(
+        header
+            .get(4..8)
+            .and_then(|bytes| bytes.try_into().ok())
+            .ok_or(Error::BadMagic { magic })?,
+    );
+    let raw = u32::from_be_bytes(
+        header
+            .get(8..12)
+            .and_then(|bytes| bytes.try_into().ok())
+            .ok_or(Error::BadMagic { magic })?,
+    );
     let padding = (raw >> 24) as usize;
     let body_len = (raw & 0x00ff_ffff) as usize;
     if body_len > MAX_BODY_LEN {
@@ -68,7 +86,10 @@ pub(crate) fn decode(input: &[u8]) -> Result<Option<(Frame, usize)>> {
     if input.len() < total {
         return Ok(None);
     }
-    let body = input[12..12 + body_len].to_vec();
+    let body = input
+        .get(12..12 + body_len)
+        .ok_or(Error::BadMagic { magic })?
+        .to_vec();
     Ok(Some((
         Frame {
             command,

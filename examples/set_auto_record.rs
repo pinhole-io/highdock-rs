@@ -6,18 +6,15 @@
 mod common;
 
 #[tokio::main]
-async fn main() {
-    common::finish(run().await);
+async fn main() -> std::process::ExitCode {
+    common::finish(run().await)
 }
 
-async fn run() -> highdock_rs::Result<()> {
+async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let enabled = match std::env::args().nth(1).as_deref() {
         Some("on") => true,
         Some("off") => false,
-        _ => {
-            eprintln!("usage: set_auto_record <on|off>");
-            std::process::exit(2);
-        }
+        _ => return Err("usage: set_auto_record <on|off>".into()),
     };
     let mut device = common::open().await?;
     device.set_auto_record(enabled).await?;

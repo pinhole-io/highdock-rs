@@ -9,27 +9,24 @@ use std::fs;
 use std::path::PathBuf;
 
 #[tokio::main]
-async fn main() {
-    common::finish(run().await);
+async fn main() -> std::process::ExitCode {
+    common::finish(run().await)
 }
 
-async fn run() -> highdock_rs::Result<()> {
+async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
     let Some(name) = args.next() else {
-        eprintln!("usage: download <recording-name> <output-path>");
-        std::process::exit(2);
+        return Err("usage: download <recording-name> <output-path>".into());
     };
     let Some(path) = args.next() else {
-        eprintln!("usage: download <recording-name> <output-path>");
-        std::process::exit(2);
+        return Err("usage: download <recording-name> <output-path>".into());
     };
     let path = PathBuf::from(path);
 
     let mut device = common::open().await?;
     let recordings = device.list_recordings().await?;
     let Some(recording) = recordings.into_iter().find(|item| item.name == name) else {
-        eprintln!("recording is not on the card");
-        std::process::exit(2);
+        return Err("recording is not on the card".into());
     };
     let expected = recording.bytes;
     let mut bytes = Vec::with_capacity(expected as usize);
@@ -39,10 +36,7 @@ async fn run() -> highdock_rs::Result<()> {
             Ok(())
         })
         .await?;
-    if let Err(err) = fs::write(&path, &bytes) {
-        eprintln!("failed to write {}: {err}", path.display());
-        std::process::exit(1);
-    }
+    fs::write(&path, &bytes)?;
     println!(
         "{} {} bytes -> {}",
         recording.name,
@@ -50,11 +44,11 @@ async fn run() -> highdock_rs::Result<()> {
         path.display()
     );
     if bytes.len() as u32 != expected {
-        eprintln!(
-            "local file is {0} bytes and the catalog says {expected}",
+        return Err(format!(
+            "local file is {} bytes and the catalog says {expected}",
             bytes.len()
-        );
-        std::process::exit(1);
+        )
+        .into());
     }
     Ok(())
 }

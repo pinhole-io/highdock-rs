@@ -88,7 +88,7 @@ fn container(bytes: &[u8]) -> Result<Container> {
 }
 
 fn mp3_frame(bytes: &[u8]) -> bool {
-    bytes.len() >= 2 && bytes[0] == 0xff && bytes[1] & 0xe0 == 0xe0
+    bytes.first() == Some(&0xff) && bytes.get(1).is_some_and(|byte| byte & 0xe0 == 0xe0)
 }
 
 fn decode_opus(bytes: &[u8]) -> Result<Vec<f32>> {
@@ -111,7 +111,7 @@ fn decode_opus(bytes: &[u8]) -> Result<Vec<f32>> {
         let frames = decoder
             .decode(&packet.data, MAX_PACKET_SAMPLES, &mut block)
             .map_err(decode_err)?;
-        let kept = trim.keep(&packet, &block[..frames * channels]);
+        let kept = trim.keep(&packet, block.get(..frames * channels).unwrap_or(&[]));
         append_mono(&mut samples, kept, channels)?;
     }
     Ok(samples)
@@ -239,13 +239,15 @@ fn to_16k(samples: Vec<f32>, rate: u32) -> Result<Vec<f32>> {
     let mut offset = 0;
     while offset + chunk <= samples.len() {
         let frames = resampler
-            .process(&[&samples[offset..offset + chunk]], None)
+            .process(&[samples.get(offset..offset + chunk).unwrap_or(&[])], None)
             .map_err(decode_err)?;
-        output.extend_from_slice(&frames[0]);
+        if let Some(channel) = frames.first() {
+            output.extend_from_slice(channel);
+        }
         offset += chunk;
     }
     let tail = if offset < samples.len() {
-        Some(&samples[offset..])
+        samples.get(offset..)
     } else {
         None
     };
@@ -254,7 +256,9 @@ fn to_16k(samples: Vec<f32>, rate: u32) -> Result<Vec<f32>> {
         None => resampler.process_partial::<&[f32]>(None, None),
     }
     .map_err(decode_err)?;
-    output.extend_from_slice(&frames[0]);
+    if let Some(channel) = frames.first() {
+        output.extend_from_slice(channel);
+    }
     Ok(output)
 }
 
@@ -333,9 +337,11 @@ mod tests {
         let head = OpusHead::for_encoder(&encoder, rate as u32);
         let mut writer = OggOpusWriter::new(Vec::new(), head).unwrap();
         let mut packet = vec![0u8; MAX_PACKET_BYTES];
-        for frame in pcm.chunks_exact(960) {
+        for frame in pcm.as_chunks::<960>().0 {
             let len = encoder.encode(frame, 960, &mut packet).unwrap();
-            writer.write_packet(&packet[..len]).unwrap();
+            writer
+                .write_packet(packet.get(..len).unwrap_or(&[]))
+                .unwrap();
         }
         writer.finish().unwrap()
     }

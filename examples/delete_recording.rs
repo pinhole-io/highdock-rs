@@ -8,14 +8,13 @@ mod common;
 use highdock_rs::{DeleteOutcome, Recording};
 
 #[tokio::main]
-async fn main() {
-    common::finish(run().await);
+async fn main() -> std::process::ExitCode {
+    common::finish(run().await)
 }
 
-async fn run() -> highdock_rs::Result<()> {
+async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let Some(name) = std::env::args().nth(1) else {
-        eprintln!("usage: delete_recording <recording-name>");
-        std::process::exit(2);
+        return Err("usage: delete_recording <recording-name>".into());
     };
     let recording = Recording::new(name, 0)?;
     let mut device = common::open().await?;

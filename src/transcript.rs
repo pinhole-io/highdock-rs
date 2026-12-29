@@ -71,16 +71,17 @@ impl Transcript {
     /// Lines are ordered by start time. A tie keeps the earlier input line.
     pub fn from_lines(recording: impl Into<String>, lines: &[SpokenLine]) -> Self {
         let mut order: Vec<usize> = (0..lines.len()).collect();
-        order.sort_by(|&left, &right| {
-            lines[left]
+        order.sort_by(|&left, &right| match (lines.get(left), lines.get(right)) {
+            (Some(left_line), Some(right_line)) => left_line
                 .start_secs
-                .total_cmp(&lines[right].start_secs)
-                .then_with(|| lines[left].end_secs.total_cmp(&lines[right].end_secs))
-                .then(left.cmp(&right))
+                .total_cmp(&right_line.start_secs)
+                .then_with(|| left_line.end_secs.total_cmp(&right_line.end_secs))
+                .then(left.cmp(&right)),
+            _ => left.cmp(&right),
         });
         let conversation = order
             .into_iter()
-            .map(|index| Line::from_spoken(&lines[index]))
+            .filter_map(|index| lines.get(index).map(Line::from_spoken))
             .collect::<Vec<_>>();
         let mut people: Vec<Person> = Vec::new();
         for line in &conversation {
