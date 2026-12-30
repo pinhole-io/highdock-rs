@@ -6,6 +6,8 @@ HiDock keeps the audio on a little recorder and a cloud. `highdock-rs` skips the
 
 The name is a joke. The transfer is not. This crate does not format the card, factory-reset the recorder, or write firmware. It also does not reset the USB port. A reset during a transfer can wedge the firmware. Put the reset down.
 
+Writing: [Skip the recorder cloud and pull the files yourself](https://blog.nyoung.dev/posts/skip-the-recorder-cloud/)
+
 ## What you get
 
 The crate is a library. No notes app. No knowledge graph. No account.
